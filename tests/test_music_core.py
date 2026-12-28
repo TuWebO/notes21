@@ -1,10 +1,16 @@
 import sys
 import os
 
+import pytest
+
 # Add src to path to import music.core
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from notes21.music.core import Note, KEY_SHIFTS
+from notes21.music.core import Note, KEY_SHIFTS, NOTE_NAMES
+
+ALL_KEYS = ["C", "G", "D", "A", "E", "B", "F#", "C#", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"]
+# Semitones from the tonic to each note of a major scale.
+MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
 
 def test_note_creation():
     print("Testing Note Creation...")
@@ -69,6 +75,25 @@ def test_key_shifts():
     # D is index 1. KEY_SHIFTS["E"][1] is 1.
     assert grid == (1, 0, 4)
     print("  D# in E Major -> (1, 0, 4) [PASS]")
+
+
+def test_all_keys_are_covered():
+    assert sorted(KEY_SHIFTS) == sorted(ALL_KEYS)
+
+
+@pytest.mark.parametrize("key", ALL_KEYS)
+def test_key_shifts_spell_a_major_scale(key):
+    # Built from the intervals of the scale, without using the table to check itself.
+    tonic = Note(key, 4)
+    for degree, semitones in enumerate(MAJOR_SCALE):
+        step = tonic.diatonic_index + degree
+        letter = step % 7
+        natural = Note(NOTE_NAMES[letter], 4 + step // 7)
+        shift = tonic.get_absolute_semitone() + semitones - natural.get_absolute_semitone()
+        assert KEY_SHIFTS[key][letter] == shift, f"{NOTE_NAMES[letter]} in {key} major"
+
+        name = NOTE_NAMES[letter] + {-1: "b", 0: "", 1: "#"}[shift]
+        assert Note(name, 4).to_grid(key) == (letter, 0, 4)
 
 
 if __name__ == "__main__":
