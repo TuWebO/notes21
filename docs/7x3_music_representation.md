@@ -7,11 +7,11 @@ This document consolidates the core concepts, mathematical foundations, visualiz
 ## 1. 7×3 Grid Representation (Structural Layer)
 
 * **Rows** (`i = 0..6`): natural-note classes in order: C, D, E, F, G, A, B
-* **Columns** (`j ∈ {-1, 0, +1}`): relative accidentals
+* **Columns** (`j ∈ {-1, 0, +1}`): accidentals relative to the key signature
 
-  * `j = –1`: flat (♭)
-  * `j = 0`: default (no written accidental) in current key
-  * `j = +1`: sharp (♯)
+  * `j = –1`: one semitone below the note of the key
+  * `j = 0`: the note as the key signature leaves it (no written accidental)
+  * `j = +1`: one semitone above the note of the key
 * **Octave index** (`o_idx ∈ 0..O–1`): index into the chosen octave list
 
 A single note maps to a grid coordinate:
@@ -44,15 +44,17 @@ We map each note to a monotonic integer `s(n)` to capture true pitch distance:
 3. **Index within octave**:
 
    ```
-   idx(i,j) = base[i] * (D/12) + j * (D/12)
+   idx(i,j_abs) = DIATONIC_BASE[i] + j_abs
    ```
+
+   `j_abs` is the real accidental of the note (♭ = -1, ♯ = +1), not its column. From a column, first add the key signature: `j_abs = j_rel + m_k[i]` (see section 4).
 4. **Full scalar**:
 
    ```
-   s(n) = D*(octave - o0) + idx(i,j)
+   s(n) = D*(octave - o0) + idx(i,j_abs)
    ```
 
-This produces MIDI-style pitch numbers and generalizes to any `D`-EDO tuning.
+This produces MIDI-style pitch numbers (standard MIDI numbers with `o0 = -1`). Other tunings need their own `DIATONIC_BASE` and accidental size: scaling the 12-EDO values does not give whole steps.
 
 ---
 
@@ -91,8 +93,8 @@ KEY_SHIFTS = {
     "Bb": [0,0,-1,0,0,0,-1],
     "Eb": [0,0,-1,0,0,-1,-1],
     "Ab": [0,-1,-1,0,0,-1,-1],
-    "Db": [0,0,-1,-1,-1,-1,-1],
-    "Gb": [0,-1,-1,-1,-1,-1,-1],
+    "Db": [0,-1,-1,0,-1,-1,-1],
+    "Gb": [-1,-1,-1,0,-1,-1,-1],
     "Cb": [-1,-1,-1,-1,-1,-1,-1]
 }
 ```
@@ -105,7 +107,7 @@ The **relative column** becomes:
 j_rel = j_abs – m_k[i]
 ```
 
-Default (j\_abs=0) notes land at column `m_k[i]`, maintaining a uniform 7×3×O lattice across keys.
+Notes of the key (`j_abs = m_k[i]`) land in the center column, and natural notes (`j_abs = 0`) at column `-m_k[i]`, maintaining a uniform 7×3×O lattice across keys.
 
 ---
 
@@ -125,18 +127,24 @@ D♭ | **D** | D♯
 F♮ | **F♯** | F𝄪
 ```
 
-Read columns as (flat | default | sharp) relative to the key.
+Read columns as (a semitone below | in the key | a semitone above).
 
 ---
 
 ## 6. Metric Comparison
 
-| Interval    | Grid-metric `d_g` | Acoustic-metric `d_s` |
-| ----------- | ----------------- | --------------------- |
-| Minor 2nd   | 1                 | 1                     |
-| Major 2nd   | 1                 | 2                     |
-| Perfect 5th | 4                 | 7                     |
-| Octave leap | 1                 | 12                    |
+Examples in C major:
+
+| Interval    | Example    | Grid-metric `d_g` | Acoustic-metric `d_s` |
+| ----------- | ---------- | ----------------- | --------------------- |
+| Minor 2nd   | E4 → F4    | 1                 | 1                     |
+| Minor 2nd   | C4 → D♭4   | 2                 | 1                     |
+| Minor 2nd   | B4 → C5    | 7                 | 1                     |
+| Major 2nd   | C4 → D4    | 1                 | 2                     |
+| Perfect 5th | C4 → G4    | 4                 | 7                     |
+| Octave leap | C4 → C5    | 1                 | 12                    |
+
+The same interval can have different grid distances: it depends on the column, and on whether the octave changes between B and C.
 
 Visual adjacency ≠ true pitch proximity, motivating dual metrics.
 
